@@ -1,0 +1,1083 @@
+"use client";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
+import { Canvas, useFrame } from "@react-three/fiber";
+import * as THREE from "three";
+import { useReducedMotion } from "framer-motion";
+import MoonWords from "./MoonWords";
+import Girl, { getAgePalette, getJourneyPosition } from "./Girl";
+import Scenery from "./Scenery";
+
+const STOPS = [0.18, 0.38, 0.58, 0.78, 0.91, 0.95, 1];
+const LINES = [
+  "Tiny steps into a very big world.",
+  "School days, curious eyes and endless questions.",
+  "Growing stronger, even through the rain.",
+  "Dreams took shape, and CA was waiting.",
+  "Twenty-one, and like the moon, shining your own way. Happy Birthday, Momna.",
+];
+type Walk = { p: number; lit: number; hold: boolean; auto: boolean };
+type WalkRef = RefObject<Walk>;
+
+const MDCAT_MOMENTS = [
+  "So many quiet nights. So much heart.",
+  "Some days hurt, and that's okay.",
+  "One result can't measure all that you are.",
+] as const;
+
+function isWeakPhone() {
+  if (typeof navigator === "undefined") return false;
+  const memoryNavigator = navigator as Navigator & { deviceMemory?: number };
+  return (
+    window.innerWidth <= 480 ||
+    (navigator.hardwareConcurrency ?? 8) <= 4 ||
+    (memoryNavigator.deviceMemory ?? 8) <= 4
+  );
+}
+
+function JourneyPath() {
+  const curve = useMemo(() => {
+    const points = Array.from({ length: 161 }, (_, index) => {
+      const progress = index / 160;
+      const position = getJourneyPosition(progress);
+      return new THREE.Vector3(position.x, -1.9, position.z);
+    });
+    return new THREE.CatmullRomCurve3(points);
+  }, []);
+
+  return (
+    <mesh>
+      <tubeGeometry args={[curve, 160, 0.13, 8, false]} />
+      <meshStandardMaterial
+        color="#d9bd78"
+        emissive="#6b5026"
+        emissiveIntensity={0.32}
+        roughness={0.68}
+      />
+    </mesh>
+  );
+}
+
+function NatureEffects({
+  walk,
+  reducedMotion,
+}: {
+  walk: WalkRef;
+  reducedMotion: boolean;
+}) {
+  const weakPhone = isWeakPhone();
+  const flowerRef = useRef<THREE.InstancedMesh>(null);
+  const petalRef = useRef<THREE.InstancedMesh>(null);
+  const butterflyRef = useRef<THREE.InstancedMesh>(null);
+  const fireflyRef = useRef<THREE.Points>(null);
+  const shootingStarRef = useRef<THREE.Group>(null);
+  const rippleRef = useRef<THREE.Group>(null);
+  const flowerCount = weakPhone ? 34 : 82;
+  const petalCount = weakPhone ? 18 : 52;
+  const butterflyCount = weakPhone ? 4 : 10;
+  const fireflyCount = weakPhone ? 16 : 48;
+
+  const [flowers, petals, butterflies, fireflies] = useMemo(() => {
+    const flowerData = Array.from({ length: flowerCount }, (_, index) => ({
+      x: ((index * 37.7) % 22) - 11,
+      z: 5 - ((index * 73.1) % 235),
+      phase: (index % 9) * 0.31,
+      kind: index % 4,
+    }));
+    const petalData = Array.from({ length: petalCount }, (_, index) => ({
+      x: ((index * 43.9) % 24) - 12,
+      y: 1 + ((index * 17.3) % 10),
+      z: 2 - ((index * 67.2) % 235),
+      phase: index * 0.27,
+    }));
+    const butterflyData = Array.from({ length: butterflyCount }, (_, index) => ({
+      x: ((index * 49.1) % 18) - 9,
+      y: 0.5 + (index % 4) * 1.2,
+      z: -28 - index * 17,
+      phase: index * 0.41,
+    }));
+    const fireflyData = new Float32Array(fireflyCount * 3);
+    for (let index = 0; index < fireflyCount; index += 1) {
+      fireflyData.set(
+        [
+          ((index * 31.7) % 22) - 11,
+          -1 + ((index * 19.1) % 9),
+          -8 - ((index * 53.7) % 210),
+        ],
+        index * 3,
+      );
+    }
+    return [flowerData, petalData, butterflyData, fireflyData];
+  }, [butterflyCount, fireflyCount, flowerCount, petalCount]);
+
+  useLayoutEffect(() => {
+    const object = new THREE.Object3D();
+    const flowerMesh = flowerRef.current;
+    if (!flowerMesh) return;
+
+    flowers.forEach((flower, index) => {
+      object.position.set(flower.x, -1.92, flower.z);
+      object.scale.setScalar(0.01);
+      object.rotation.z = flower.phase;
+      object.updateMatrix();
+      flowerMesh.setMatrixAt(index, object.matrix);
+      flowerMesh.setColorAt(
+        index,
+        new THREE.Color(
+          ["#ef9fb5", "#f1c96a", "#f7ede5", "#dfa7be"][flower.kind],
+        ),
+      );
+    });
+    flowerMesh.instanceMatrix.needsUpdate = true;
+    if (flowerMesh.instanceColor) {
+      flowerMesh.instanceColor.needsUpdate = true;
+    }
+  }, [flowers]);
+
+  useFrame(({ camera, clock }) => {
+    const p = walk.current.p;
+    const age = 1 + p * 20;
+    const t = clock.elapsedTime;
+    const object = new THREE.Object3D();
+
+    if (flowerRef.current) {
+      flowers.forEach((flower, index) => {
+        const flowerAge = 1 + ((5 - flower.z) / 235) * 20;
+        const bloom = THREE.MathUtils.smoothstep(
+          age,
+          flowerAge - 1.2,
+          flowerAge + 0.8,
+        );
+        const sway = reducedMotion ? 0 : Math.sin(t * 1.4 + flower.phase) * 0.16;
+        object.position.set(flower.x, -1.88 + bloom * 0.12, flower.z);
+        object.scale.setScalar(0.05 + bloom * (0.42 + (index % 3) * 0.09));
+        object.rotation.set(0, 0, sway);
+        object.updateMatrix();
+        flowerRef.current!.setMatrixAt(index, object.matrix);
+      });
+      flowerRef.current.instanceMatrix.needsUpdate = true;
+    }
+
+    if (petalRef.current) {
+      petals.forEach((petal, index) => {
+        const drift = reducedMotion ? 0 : t * (0.18 + (index % 4) * 0.03);
+        object.position.set(
+          petal.x + Math.sin(t * 0.7 + petal.phase) * 1.2,
+          petal.y - ((drift + petal.phase) % 11),
+          petal.z,
+        );
+        object.scale.setScalar(0.8 + (index % 3) * 0.18);
+        object.rotation.set(
+          t * 0.32 + petal.phase,
+          t * 0.18,
+          petal.phase,
+        );
+        object.updateMatrix();
+        petalRef.current!.setMatrixAt(index, object.matrix);
+      });
+      petalRef.current.instanceMatrix.needsUpdate = true;
+    }
+
+    if (butterflyRef.current) {
+      butterflies.forEach((butterfly, index) => {
+        const flutter = reducedMotion
+          ? 0
+          : Math.sin(t * 4.2 + butterfly.phase) * 0.35;
+        object.position.set(
+          butterfly.x + Math.sin(t * 0.42 + butterfly.phase) * 2,
+          butterfly.y + flutter,
+          butterfly.z + camera.position.z * 0.04,
+        );
+        object.rotation.set(0, t * 0.7 + butterfly.phase, flutter * 0.3);
+        object.scale.setScalar(0.7 + (index % 3) * 0.16);
+        object.updateMatrix();
+        butterflyRef.current!.setMatrixAt(index, object.matrix);
+      });
+      butterflyRef.current.instanceMatrix.needsUpdate = true;
+    }
+
+    if (fireflyRef.current) {
+      const positions = fireflyRef.current.geometry.attributes.position;
+      for (let index = 0; index < fireflyCount; index += 1) {
+        const offset = index * 3;
+        positions.setY(
+          index,
+          fireflies[offset + 1] +
+            (reducedMotion ? 0 : Math.sin(t * 1.2 + index) * 0.42),
+        );
+        positions.setX(
+          index,
+          fireflies[offset] +
+            (reducedMotion ? 0 : Math.sin(t * 0.48 + index) * 0.7),
+        );
+      }
+      positions.needsUpdate = true;
+      (fireflyRef.current.material as THREE.PointsMaterial).opacity =
+        THREE.MathUtils.smoothstep(p, 0.12, 0.45);
+    }
+
+    if (shootingStarRef.current) {
+      const travel = reducedMotion ? 0.3 : (t * 0.08) % 1;
+      shootingStarRef.current.position.set(
+        -12 + travel * 24,
+        8 - travel * 5,
+        camera.position.z - 24,
+      );
+      shootingStarRef.current.visible = travel > 0.05 && travel < 0.72;
+    }
+
+    if (rippleRef.current) {
+      rippleRef.current.position.z = camera.position.z - 58;
+      rippleRef.current.children.forEach((child, index) => {
+        const phase = reducedMotion ? 0.35 : (t * 0.12 + index * 0.28) % 1;
+        child.scale.setScalar(0.4 + phase * 2.2);
+        const childMaterial = (child as THREE.Mesh).material;
+        if (!Array.isArray(childMaterial)) {
+          childMaterial.opacity = (1 - phase) * 0.22;
+        }
+      });
+    }
+  });
+
+  return (
+    <>
+      <instancedMesh
+        ref={flowerRef}
+        args={[undefined, undefined, flowerCount]}
+        frustumCulled={false}
+      >
+        <sphereGeometry args={[0.45, 8, 8]} />
+        <meshStandardMaterial vertexColors roughness={0.78} />
+      </instancedMesh>
+
+      <instancedMesh
+        ref={petalRef}
+        args={[undefined, undefined, petalCount]}
+        frustumCulled={false}
+      >
+        <sphereGeometry args={[0.12, 6, 6]} />
+        <meshStandardMaterial color="#eab4b8" roughness={0.8} />
+      </instancedMesh>
+
+      <instancedMesh
+        ref={butterflyRef}
+        args={[undefined, undefined, butterflyCount]}
+        frustumCulled={false}
+      >
+        <boxGeometry args={[0.22, 0.12, 0.08]} />
+        <meshStandardMaterial color="#f2d5b0" side={THREE.DoubleSide} />
+      </instancedMesh>
+
+      <points ref={fireflyRef} frustumCulled={false}>
+        <bufferGeometry>
+          <bufferAttribute
+            attach="attributes-position"
+            args={[fireflies, 3]}
+          />
+        </bufferGeometry>
+        <pointsMaterial
+          size={0.12}
+          color="#f6d78b"
+          transparent
+          opacity={0}
+          depthWrite={false}
+        />
+      </points>
+
+      <group ref={shootingStarRef}>
+        <mesh>
+          <sphereGeometry args={[0.12, 8, 8]} />
+          <meshBasicMaterial color="#fff8d4" />
+        </mesh>
+        <mesh position={[-1.2, 0.35, 0]} rotation-z={-0.25}>
+          <boxGeometry args={[2.4, 0.018, 0.018]} />
+          <meshBasicMaterial color="#fff8d4" transparent opacity={0.48} />
+        </mesh>
+      </group>
+
+      <group ref={rippleRef} position={[0, -1.66, -58]}>
+        {[0, 1, 2].map((index) => (
+          <mesh key={index} rotation-x={-Math.PI / 2}>
+            <ringGeometry args={[1.2 + index * 0.7, 1.25 + index * 0.7, 48]} />
+            <meshBasicMaterial
+              color="#d9c27e"
+              transparent
+              opacity={0.18}
+              depthWrite={false}
+              side={THREE.DoubleSide}
+            />
+          </mesh>
+        ))}
+      </group>
+
+      {[-52, -112, -172].map((z, index) => (
+        <group key={z} position={[0, -1.7, z]}>
+          <mesh rotation-x={Math.PI / 2}>
+            <torusGeometry args={[3.1, 0.08, 8, 48, Math.PI]} />
+            <meshStandardMaterial color="#d7bd88" />
+          </mesh>
+          {Array.from({ length: 8 }, (_, flowerIndex) => (
+            <mesh
+              key={flowerIndex}
+              position={[
+                Math.cos((flowerIndex / 8) * Math.PI) * 3.1,
+                Math.sin((flowerIndex / 8) * Math.PI) * 3.1,
+                0,
+              ]}
+            >
+              <sphereGeometry args={[0.16, 8, 8]} />
+              <meshStandardMaterial
+                color={
+                  ["#e7a2b3", "#f2c96c", "#f2e7dc", "#d7a1b8"][(
+                    flowerIndex + index
+                  ) % 4]
+                }
+              />
+            </mesh>
+          ))}
+        </group>
+      ))}
+    </>
+  );
+}
+
+function FlowerTypes({
+  walk,
+  reducedMotion,
+}: {
+  walk: WalkRef;
+  reducedMotion: boolean;
+}) {
+  const weakPhone = isWeakPhone();
+  const roseRef = useRef<THREE.InstancedMesh>(null);
+  const tulipRef = useRef<THREE.InstancedMesh>(null);
+  const daisyRef = useRef<THREE.InstancedMesh>(null);
+  const cherryRef = useRef<THREE.InstancedMesh>(null);
+  const count = weakPhone ? 6 : 14;
+  const positions = useMemo(
+    () =>
+      Array.from({ length: count * 4 }, (_, index) => ({
+        x: ((index * 41.3) % 20) - 10,
+        z: 3 - ((index * 59.7) % 225),
+        phase: (index % 11) * 0.23,
+        kind: index % 4,
+      })),
+    [count],
+  );
+
+  useLayoutEffect(() => {
+    const object = new THREE.Object3D();
+    const refs = [roseRef, tulipRef, daisyRef, cherryRef];
+    refs.forEach((ref, kind) => {
+      const mesh = ref.current;
+      if (!mesh) return;
+      positions
+        .filter((position) => position.kind === kind)
+        .forEach((position, index) => {
+          object.position.set(position.x, -1.91, position.z);
+          object.scale.setScalar(0.01);
+          object.rotation.z = position.phase;
+          object.updateMatrix();
+          mesh.setMatrixAt(index, object.matrix);
+        });
+      mesh.instanceMatrix.needsUpdate = true;
+    });
+  }, [positions]);
+
+  useFrame(({ clock }) => {
+    const age = 1 + walk.current.p * 20;
+    const t = clock.elapsedTime;
+    const object = new THREE.Object3D();
+    const refs = [roseRef, tulipRef, daisyRef, cherryRef];
+
+    refs.forEach((ref, kind) => {
+      const mesh = ref.current;
+      if (!mesh) return;
+      positions
+        .filter((position) => position.kind === kind)
+        .forEach((position, index) => {
+          const flowerAge = 1 + ((3 - position.z) / 225) * 20;
+          const bloom = THREE.MathUtils.smoothstep(
+            age,
+            flowerAge - 1.1,
+            flowerAge + 0.7,
+          );
+          object.position.set(
+            position.x,
+            -1.86 + bloom * 0.16,
+            position.z,
+          );
+          object.scale.setScalar(0.08 + bloom * 0.7);
+          object.rotation.set(
+            0,
+            0,
+            reducedMotion ? 0 : Math.sin(t * 1.2 + position.phase) * 0.14,
+          );
+          object.updateMatrix();
+          mesh.setMatrixAt(index, object.matrix);
+        });
+      mesh.instanceMatrix.needsUpdate = true;
+    });
+  });
+
+  return (
+    <>
+      <instancedMesh
+        ref={roseRef}
+        args={[undefined, undefined, count]}
+        frustumCulled={false}
+      >
+        <sphereGeometry args={[0.21, 8, 8]} />
+        <meshStandardMaterial color="#df91a5" roughness={0.78} />
+      </instancedMesh>
+      <instancedMesh
+        ref={tulipRef}
+        args={[undefined, undefined, count]}
+        frustumCulled={false}
+      >
+        <coneGeometry args={[0.17, 0.44, 8]} />
+        <meshStandardMaterial color="#efc369" roughness={0.76} />
+      </instancedMesh>
+      <instancedMesh
+        ref={daisyRef}
+        args={[undefined, undefined, count]}
+        frustumCulled={false}
+      >
+        <torusGeometry args={[0.15, 0.055, 6, 12]} />
+        <meshStandardMaterial color="#f4ead9" roughness={0.82} />
+      </instancedMesh>
+      <instancedMesh
+        ref={cherryRef}
+        args={[undefined, undefined, count]}
+        frustumCulled={false}
+      >
+        <sphereGeometry args={[0.16, 8, 8]} />
+        <meshStandardMaterial color="#d9a2bd" roughness={0.8} />
+      </instancedMesh>
+    </>
+  );
+}
+
+function MdcatWorld({
+  active,
+  step,
+  moonRef,
+}: {
+  active: boolean;
+  step: number;
+  moonRef: RefObject<THREE.Mesh | null>;
+}) {
+  const deskRef = useRef<THREE.Group>(null);
+  const rainRef = useRef<THREE.Points>(null);
+  const cloudRef = useRef<THREE.Group>(null);
+  const stethoscopeRef = useRef<THREE.Group>(null);
+  const rainPositions = useMemo(() => {
+    const positions = new Float32Array(120 * 3);
+    for (let index = 0; index < 120; index += 1) {
+      positions.set(
+        [
+          ((index * 29.3) % 18) - 9,
+          ((index * 17.7) % 10) - 2,
+          -((index * 13.1) % 14),
+        ],
+        index * 3,
+      );
+    }
+
+    return positions;
+  }, []);
+  const stethoscopeStars = useMemo(() => {
+    const positions = new Float32Array(42 * 3);
+    for (let index = 0; index < 42; index += 1) {
+      const angle = (index / 42) * Math.PI * 2;
+      positions.set(
+        [
+          Math.cos(angle) * (1.2 + (index % 3) * 0.15),
+          Math.sin(angle) * 0.75,
+          (index % 5) * 0.04,
+        ],
+        index * 3,
+      );
+    }
+    return positions;
+  }, []);
+  const stethoscopeCurve = useMemo(
+    () =>
+      new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-1.4, 0.45, 0),
+        new THREE.Vector3(-0.8, -0.4, 0),
+        new THREE.Vector3(0, -0.85, 0),
+        new THREE.Vector3(0.8, -0.35, 0),
+        new THREE.Vector3(1.35, 0.42, 0),
+      ]),
+    [],
+  );
+
+  useFrame(({ camera, clock }) => {
+    const t = clock.elapsedTime;
+    const cameraX = camera.position.x;
+    const cameraZ = camera.position.z;
+
+    if (deskRef.current) {
+      deskRef.current.visible = active && step === 0;
+      deskRef.current.position.set(cameraX, -2, cameraZ - 4.5);
+    }
+
+    if (rainRef.current) {
+      rainRef.current.visible = active && step === 1;
+      rainRef.current.position.set(cameraX, -0.6, cameraZ - 4.5);
+      const positions = rainRef.current.geometry.attributes.position;
+      for (let index = 0; index < 120; index += 1) {
+        positions.setY(
+          index,
+          rainPositions[index * 3 + 1] -
+            ((t * 2.2 + index * 0.17) % 10),
+        );
+      }
+      positions.needsUpdate = true;
+    }
+
+    if (cloudRef.current) {
+      cloudRef.current.visible = active && (step === 1 || step === 2);
+      const moon = moonRef.current;
+      if (moon) {
+        cloudRef.current.position.copy(moon.position);
+        cloudRef.current.position.x += step === 2 ? 11 : 0;
+        cloudRef.current.position.y += step === 2 ? 2 : 0;
+      }
+      cloudRef.current.children.forEach((child, index) => {
+        const material = (child as THREE.Mesh).material;
+        if (!Array.isArray(material)) {
+          material.opacity =
+            step === 1 ? 0.72 : Math.max(0, 0.72 - (t % 1) * 0.72);
+          material.transparent = true;
+        }
+        child.position.x +=
+          step === 2
+            ? 0.012 + index * 0.002
+            : Math.sin(t * 0.24 + index) * 0.001;
+      });
+    }
+
+    if (stethoscopeRef.current) {
+      stethoscopeRef.current.visible = active && step === 2;
+      stethoscopeRef.current.position.set(cameraX, -1.1, cameraZ - 4.5);
+      stethoscopeRef.current.rotation.z = Math.sin(t * 0.7) * 0.08;
+    }
+  });
+
+  return (
+    <>
+      <group ref={deskRef}>
+        <mesh position={[0, -0.3, 0]}>
+          <boxGeometry args={[3.4, 0.18, 1.35]} />
+          <meshStandardMaterial color="#6b4b35" roughness={0.82} />
+        </mesh>
+        <mesh position={[-1.1, -1.25, 0]}>
+          <boxGeometry args={[0.16, 1.8, 0.16]} />
+          <meshStandardMaterial color="#4a3428" />
+        </mesh>
+        <mesh position={[1.1, -1.25, 0]}>
+          <boxGeometry args={[0.16, 1.8, 0.16]} />
+          <meshStandardMaterial color="#4a3428" />
+        </mesh>
+        <mesh position={[0.72, 0.1, 0.18]}>
+          <boxGeometry args={[1.25, 0.12, 0.72]} />
+          <meshStandardMaterial color="#e8d9b5" />
+        </mesh>
+        <mesh position={[0.72, 0.22, 0.18]}>
+          <boxGeometry args={[1.05, 0.12, 0.62]} />
+          <meshStandardMaterial color="#d9c69e" />
+        </mesh>
+        <mesh position={[-0.78, 0.28, 0.1]}>
+          <coneGeometry args={[0.42, 1.1, 16]} />
+          <meshStandardMaterial color="#9b7447" />
+        </mesh>
+        <pointLight
+          position={[-0.78, 0.8, 0]}
+          color="#ffd991"
+          intensity={2.4}
+          distance={7}
+        />
+      </group>
+
+      <points ref={rainRef} frustumCulled={false}>
+        <bufferGeometry>
+          <bufferAttribute
+            attach="attributes-position"
+            args={[rainPositions, 3]}
+          />
+        </bufferGeometry>
+        <pointsMaterial
+          size={0.055}
+          color="#a9c9ea"
+          transparent
+          opacity={0.58}
+        />
+      </points>
+
+      <group ref={cloudRef}>
+        {[-1.5, -0.5, 0.5, 1.5].map((x, index) => (
+          <mesh key={x} position={[x, index % 2 ? 0.35 : -0.2, 0]}>
+            <sphereGeometry args={[1.1 + (index % 2) * 0.35, 16, 12]} />
+            <meshStandardMaterial
+              color="#6f7691"
+              transparent
+              opacity={0.72}
+              depthWrite={false}
+            />
+          </mesh>
+        ))}
+      </group>
+
+      <group ref={stethoscopeRef}>
+        <mesh>
+          <tubeGeometry args={[stethoscopeCurve, 48, 0.045, 8, false]} />
+          <meshBasicMaterial color="#d9c27e" />
+        </mesh>
+        <points frustumCulled={false}>
+          <bufferGeometry>
+            <bufferAttribute
+              attach="attributes-position"
+              args={[stethoscopeStars, 3]}
+            />
+          </bufferGeometry>
+          <pointsMaterial
+            size={0.11}
+            color="#fff2bd"
+            transparent
+            opacity={0.9}
+          />
+        </points>
+      </group>
+    </>
+  );
+}
+
+function TwentyOneEffects({
+  walk,
+  moonRef,
+  reducedMotion,
+}: {
+  walk: WalkRef;
+  moonRef: RefObject<THREE.Mesh | null>;
+  reducedMotion: boolean;
+}) {
+  const weakPhone = isWeakPhone();
+  const ringRef = useRef<THREE.InstancedMesh>(null);
+  const fireworksRef = useRef<THREE.Points>(null);
+  const ringCount = weakPhone ? 18 : 30;
+  const fireworkCount = weakPhone ? 36 : 84;
+  const fireworkPositions = useMemo(
+    () => new Float32Array(fireworkCount * 3),
+    [fireworkCount],
+  );
+
+  useLayoutEffect(() => {
+    const object = new THREE.Object3D();
+    const ring = ringRef.current;
+    if (!ring) return;
+    for (let index = 0; index < ringCount; index += 1) {
+      const angle = (index / ringCount) * Math.PI * 2;
+      object.position.set(
+        Math.cos(angle) * 5.8,
+        Math.sin(angle) * 5.8,
+        0,
+      );
+      object.scale.setScalar(0.45 + (index % 3) * 0.12);
+      object.rotation.z = angle;
+      object.updateMatrix();
+      ring.setMatrixAt(index, object.matrix);
+      ring.setColorAt(
+        index,
+        new THREE.Color(
+          ["#e7a0b3", "#efc96d", "#f5e5d5", "#d69ab6"][index % 4],
+        ),
+      );
+    }
+    ring.instanceMatrix.needsUpdate = true;
+    if (ring.instanceColor) ring.instanceColor.needsUpdate = true;
+  }, [ringCount]);
+
+  useFrame(({ clock }) => {
+    const active = walk.current.p >= 0.995 || walk.current.lit >= 6;
+    const t = clock.elapsedTime;
+    const moon = moonRef.current;
+    if (!moon) return;
+
+    if (ringRef.current) {
+      ringRef.current.visible = active;
+      ringRef.current.position.copy(moon.position);
+      ringRef.current.rotation.z = reducedMotion ? 0 : t * 0.08;
+      ringRef.current.scale.setScalar(
+        1 + (reducedMotion ? 0 : Math.sin(t * 0.7) * 0.035),
+      );
+    }
+
+    if (fireworksRef.current) {
+      fireworksRef.current.visible = active;
+      fireworksRef.current.position.copy(moon.position);
+      const positions = fireworksRef.current.geometry.attributes.position;
+      for (let index = 0; index < fireworkCount; index += 1) {
+        const angle = (index / fireworkCount) * Math.PI * 2;
+        const radius =
+          2.2 +
+          ((index * 37.7) % 9) +
+          (reducedMotion ? 0 : (t * 1.1 + index * 0.13) % 3);
+        positions.setXYZ(
+          index,
+          Math.cos(angle) * radius,
+          Math.sin(angle) * radius * 0.72,
+          Math.sin(index * 2.1) * 1.8,
+        );
+      }
+      positions.needsUpdate = true;
+    }
+  });
+
+  return (
+    <>
+      <instancedMesh
+        ref={ringRef}
+        args={[undefined, undefined, ringCount]}
+        frustumCulled={false}
+      >
+        <sphereGeometry args={[0.22, 8, 8]} />
+        <meshStandardMaterial vertexColors roughness={0.75} />
+      </instancedMesh>
+      <points ref={fireworksRef} frustumCulled={false}>
+        <bufferGeometry>
+          <bufferAttribute
+            attach="attributes-position"
+            args={[fireworkPositions, 3]}
+          />
+        </bufferGeometry>
+        <pointsMaterial
+          size={0.14}
+          color="#f4d58a"
+          transparent
+          opacity={0.82}
+          depthWrite={false}
+        />
+      </points>
+    </>
+  );
+}
+
+function Scatter({ count, from, to, color, y, size, round = false }: {
+  count: number; from: number; to: number; color: string; y: number; size: number; round?: boolean;
+}) {
+  const ref = useRef<THREE.InstancedMesh>(null);
+  useLayoutEffect(() => {
+    const o = new THREE.Object3D();
+    for (let i = 0; i < count; i++) {
+      const side = i % 2 ? 1 : -1;
+      const s = size * (0.6 + Math.random() * 0.8);
+      o.position.set(side * (2.5 + Math.random() * 12), y + (round ? 0 : s), from - Math.random() * (from - to));
+      o.scale.setScalar(s);
+      o.updateMatrix();
+      ref.current!.setMatrixAt(i, o.matrix);
+    }
+    ref.current!.instanceMatrix.needsUpdate = true;
+  }, [count, from, to, y, size, round]);
+  return (
+    <instancedMesh ref={ref} args={[undefined, undefined, count]} frustumCulled={false}>
+      {round ? <sphereGeometry args={[1, 6, 6]} /> : <coneGeometry args={[0.6, 2, 7]} />}
+      <meshStandardMaterial color={color} flatShading />
+    </instancedMesh>
+  );
+}
+
+function World({
+  walk,
+  onArrive,
+  bar,
+  reducedMotion,
+  mdcatStep,
+}: {
+  walk: WalkRef;
+  onArrive: (lit: number) => void;
+  bar: RefObject<HTMLDivElement | null>;
+  reducedMotion: boolean;
+  mdcatStep: number;
+}) {
+  const water = useRef<THREE.Mesh>(null);
+  const rain = useRef<THREE.Points>(null);
+  const stars = useRef<THREE.Points>(null);
+  const sun = useRef<THREE.Mesh>(null);
+  const lanterns = useRef<THREE.Group>(null);
+  const light = useRef<THREE.AmbientLight>(null);
+  const arrived = useRef(-1);
+  const sky = useMemo(() => new THREE.Color(), []);
+
+  const moonMap = useMemo(() => {
+    const c = document.createElement("canvas");
+    c.width = 512;
+    c.height = 256;
+    const g = c.getContext("2d")!;
+    g.fillStyle = "#f4ecd2";
+    g.fillRect(0, 0, 512, 256);
+    for (let i = 0; i < 180; i++) {
+      g.fillStyle = `rgba(120,110,90,${Math.random() * 0.2})`;
+      g.beginPath();
+      g.arc(
+        Math.random() * 512,
+        Math.random() * 256,
+        2 + Math.random() * 18,
+        0,
+        Math.PI * 2,
+      );
+      g.fill();
+    }
+    return new THREE.CanvasTexture(c);
+  }, []);
+
+  useEffect(() => {
+    return () => moonMap.dispose();
+  }, [moonMap]);
+
+  const [starPos, rainPos] = useMemo(() => {
+    const make = (n: number, w: number, h: number, base: number, z: number) => {
+      const a = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) {
+        a.set([(Math.random() - 0.5) * w, base + Math.random() * h, z - Math.random() * 30], i * 3);
+      }
+      return a;
+    };
+    return [make(500, 120, 40, 3, -50), make(600, 24, 14, -2, 0)];
+  }, []);
+
+  useFrame(({ camera, scene, clock }, delta) => {
+    const w = walk.current;
+    const dt = Math.min(delta, 0.05);
+    const t = clock.elapsedTime;
+    const target = STOPS[Math.min(w.lit, 6)];
+
+    if (w.lit < 6 && (w.hold || w.auto)) w.p = Math.min(w.p + dt / 110, target);
+    if (w.lit < 6 && w.p >= target && arrived.current !== w.lit) {
+      arrived.current = w.lit;
+      onArrive(w.lit);
+    }
+    if (w.p === 0) arrived.current = -1;
+    if (bar.current) bar.current.style.width = `${w.p * 100}%`;
+
+    const journey = getJourneyPosition(w.p);
+    camera.position.set(
+      journey.x,
+      Math.sin(t * 1.5) * 0.05,
+      journey.z,
+    );
+
+    const age = 1 + w.p * 20;
+    const palette = getAgePalette(age);
+    sky.copy(palette.primary).lerp(palette.secondary, 0.34);
+    scene.background = sky;
+    scene.fog?.color.copy(sky);
+    light.current!.intensity = 0.7 + w.p * 1.3;
+
+    stars.current!.position.z = camera.position.z;
+    (stars.current!.material as THREE.PointsMaterial).opacity = 1 - THREE.MathUtils.smoothstep(w.p, 0.6, 0.9);
+
+    const verts = water.current!.geometry.attributes.position;
+    for (let v = 0; v < verts.count; v++) {
+      verts.setZ(v, Math.sin(verts.getX(v) * 0.8 + t) * 0.1 + Math.cos(verts.getY(v) * 0.6 + t) * 0.1);
+    }
+    verts.needsUpdate = true;
+
+    rain.current!.visible = w.p > 0.38 && w.p < 0.62;
+    rain.current!.position.set(0, -((t * 9) % 6) + 3, camera.position.z);
+
+    const rise = THREE.MathUtils.smoothstep(w.p, 0.75, 1);
+    sun.current!.position.set(
+      8 * (1 - rise),
+      20 - 8 * rise,
+      camera.position.z - 60,
+    );
+    sun.current!.scale.setScalar(1 + rise);
+
+    lanterns.current!.visible = w.lit >= 5;
+    if (w.lit >= 5) lanterns.current!.children.forEach((c, n) => (c.position.y = -2 + ((t * 0.6 + n * 0.7) % 10)));
+  });
+
+  return (
+    <>
+      <fog attach="fog" args={["#050a1f", 8, 45]} />
+      <ambientLight ref={light} />
+      <directionalLight position={[5, 10, 5]} intensity={1.2} color="#ffe0b0" />
+
+      <mesh rotation-x={-Math.PI / 2} position={[0, -2, -110]}>
+        <planeGeometry args={[60, 300]} />
+        <meshStandardMaterial color="#16263a" />
+      </mesh>
+      <JourneyPath />
+
+      <Scatter count={160} from={5} to={-40} color="#1f5c4a" y={-2} size={1.3} />
+      <mesh ref={water} rotation-x={-Math.PI / 2} position={[0, -1.75, -58]}>
+        <planeGeometry args={[40, 40, 40, 40]} />
+        <meshStandardMaterial color="#2a5d8f" metalness={0.6} roughness={0.2} />
+      </mesh>
+      <Scenery />
+      <NatureEffects walk={walk} reducedMotion={reducedMotion} />
+      <FlowerTypes walk={walk} reducedMotion={reducedMotion} />
+      <MdcatWorld
+        active={walk.current.lit === 4}
+        step={mdcatStep}
+        moonRef={sun}
+      />
+      <TwentyOneEffects
+        walk={walk}
+        moonRef={sun}
+        reducedMotion={reducedMotion}
+      />
+      <Scatter count={130} from={-78} to={-115} color="#3b4252" y={-2} size={1.6} />
+      <Scatter count={500} from={-116} to={-158} color="#f4a6c1" y={-1.7} size={0.15} round />
+      <Scatter count={120} from={-175} to={-230} color="#fff1e6" y={-2} size={2} round />
+
+      <points ref={stars} frustumCulled={false}>
+        <bufferGeometry><bufferAttribute attach="attributes-position" args={[starPos, 3]} /></bufferGeometry>
+        <pointsMaterial size={0.25} color="white" transparent fog={false} />
+      </points>
+      <points ref={rain} frustumCulled={false}>
+        <bufferGeometry><bufferAttribute attach="attributes-position" args={[rainPos, 3]} /></bufferGeometry>
+        <pointsMaterial size={0.06} color="#a8c8ff" />
+      </points>
+      <mesh ref={sun}>
+        <sphereGeometry args={[4, 48, 48]} />
+        <meshBasicMaterial map={moonMap} fog={false} />
+        <mesh>
+          <sphereGeometry args={[4.8, 32, 32]} />
+          <meshBasicMaterial
+            color="#fff3c4"
+            transparent
+            opacity={0.12}
+            depthWrite={false}
+            fog={false}
+          />
+        </mesh>
+      </mesh>
+      <group ref={lanterns}>
+        {Array.from({ length: 14 }, (_, n) => (
+          <mesh key={n} position={[((n * 3.7) % 12) - 6, 0, -208 - (n % 5)]}>
+            <sphereGeometry args={[0.22, 12, 12]} />
+            <meshBasicMaterial color="#ffb347" />
+          </mesh>
+        ))}
+      </group>
+    </>
+  );
+}
+
+export default function Sunrise({ onDone }: { onDone?: () => void }) {
+  const walk = useRef<Walk>({ p: 0, lit: 0, hold: false, auto: false });
+  const bar = useRef<HTMLDivElement>(null);
+  const ageLabel = useRef<HTMLParagraphElement>(null);
+  const [waiting, setWaiting] = useState(false);
+  const [lit, setLit] = useState(0);
+  const [auto, setAuto] = useState(false);
+  const [mdcatStep, setMdcatStep] = useState(0);
+  const reducedMotion = useReducedMotion() ?? false;
+
+  const hold = (v: boolean) => (walk.current.hold = v);
+
+  function light() {
+    walk.current.lit += 1;
+    setLit(walk.current.lit);
+    setWaiting(false);
+  }
+  function nextMdcatMoment() {
+    setMdcatStep((step) => Math.min(2, step + 1));
+  }
+  function keepWalking() {
+    walk.current.lit = 6;
+    walk.current.p = 1;
+    setLit(6);
+    setWaiting(false);
+    setMdcatStep(0);
+  }
+  function toggleAuto() {
+    walk.current.auto = !auto;
+    setAuto(!auto);
+  }
+  function replay() {
+    Object.assign(walk.current, { p: 0, lit: 0, hold: false, auto: false });
+    setLit(0);
+    setAuto(false);
+    setWaiting(false);
+    setMdcatStep(0);
+  }
+
+  const button = "pointer-events-auto min-h-11 rounded-full border border-amber-200/70 bg-black/40 px-6 text-amber-100";
+
+  return (
+    <div
+      className="fixed inset-0 touch-none select-none"
+      onPointerDown={() => hold(true)}
+      onPointerUp={() => hold(false)}
+      onPointerCancel={() => hold(false)}
+      onPointerLeave={() => hold(false)}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <Canvas dpr={[1, 1.5]} camera={{ fov: 70 }}>
+        <World
+          walk={walk}
+          bar={bar}
+          reducedMotion={reducedMotion}
+          mdcatStep={mdcatStep}
+          onArrive={(arrivedLit) => {
+            setWaiting(true);
+            if (arrivedLit === 4) setMdcatStep(0);
+          }}
+        />
+        <Girl walk={walk} label={ageLabel} />
+      </Canvas>
+
+      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-start gap-3 p-6 text-center">
+        <div className="h-1 w-full rounded bg-white/15"><div ref={bar} className="h-1 rounded bg-amber-300" /></div>
+
+        <p ref={ageLabel} className="text-sm tracking-widest text-amber-200">
+          Age 1 · 2006
+        </p>
+
+        <MoonWords
+          key={`${lit}-${waiting && lit === 4 ? mdcatStep : 0}`}
+          line={
+            waiting && lit === 4
+              ? MDCAT_MOMENTS[mdcatStep]
+              : lit
+                ? LINES[Math.min(lit - 1, 4)]
+                : "Hold the screen. The moon will walk with you."
+          }
+        />
+
+        <div className="mt-auto flex flex-wrap justify-center gap-3" onPointerDown={(e) => e.stopPropagation()}>
+          {waiting && lit === 4 && (
+            <>
+              {mdcatStep < 2 && (
+                <button className={button} onClick={nextMdcatMoment}>
+                  Next moment
+                </button>
+              )}
+              <button className={button} onClick={keepWalking}>
+                Keep walking
+              </button>
+            </>
+          )}
+          {waiting && lit !== 4 && (
+            <button className={button} onClick={light}>
+              Light the lantern ✦
+            </button>
+          )}
+          {!waiting && lit < 5 && <button className={button} onClick={toggleAuto}>{auto ? "Stop" : "Auto walk"}</button>}
+          {lit >= 5 && <button className={button} onClick={replay}>Replay</button>}
+          {lit >= 5 && onDone && <button className={button} onClick={onDone}>Continue</button>}
+        </div>
+      </div>
+    </div>
+  );
+}
