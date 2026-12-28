@@ -84,13 +84,12 @@ export const audit = {
 };
 
 export const caWish = {
-  eyebrow: "FOR THE EXAMS AHEAD",
-  title: "Quiet strength.\nClear purpose.",
-  note: "May your hard work meet the calm certainty of a result well earned.",
-  support: "For every long page and careful revision, may you feel steady and capable. May peace follow you beyond the exam hall, and may every sincere effort find its purpose.",
+  eyebrow: "BEFORE THE PAPER",
+  title: "Unsent.\nUnwaver.",
+  note: "Some ink fades. Some only waits for the right light. Not every letter needs an address.",
+  support: "May every question meet you gently and your thoughts arrive in order. May the margins stay quiet, and old echoes stay outside the hall. What was subtracted is not on the syllabus. What was torn out leaves the rest of the book intact. What remains needs no proof; what you know is enough.",
   continue: "Continue",
 };
-
 export const finale = {
   eyebrow: "ONE LAST WISH",
   blow: "Tap to blow out the candles",
