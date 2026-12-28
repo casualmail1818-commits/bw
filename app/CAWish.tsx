@@ -146,7 +146,7 @@ export default function CAWish({ onNext }: { onNext: () => void }) {
     <MotionConfig reducedMotion="user">
       <main
         onPointerMove={handlePointerMove}
-        className="relative min-h-dvh overflow-hidden bg-[#15131c] px-6 pb-[calc(env(safe-area-inset-bottom)+2rem)] pt-[calc(env(safe-area-inset-top)+2rem)] text-[#352d35]"
+        className="relative min-h-dvh overflow-x-hidden bg-[#15131c] px-6 pb-[calc(env(safe-area-inset-bottom)+2rem)] pt-[calc(env(safe-area-inset-top)+2rem)] text-[#352d35]"
       >
         <LetterTableBackdrop
           farX={farX}

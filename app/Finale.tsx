@@ -28,7 +28,7 @@ export default function Finale({ onReplay }: { onReplay: () => void }) {
 
   return (
     <MotionConfig reducedMotion="user">
-      <main className="relative min-h-dvh overflow-hidden bg-[linear-gradient(#070a1f,#2b1b4d_60%,#0b0a18)] px-6 pb-12 pt-44 text-center text-amber-50">
+      <main className="relative min-h-dvh overflow-x-hidden bg-[linear-gradient(#070a1f,#2b1b4d_60%,#0b0a18)] px-6 pb-12 pt-44 text-center text-amber-50">
         {STARS.map((s, i) => (
           <motion.span key={i} className="absolute h-0.5 w-0.5 rounded-full bg-white" style={{ left: `${s.left}%`, top: `${s.top}%` }}
             animate={{ opacity: [0.2, 1, 0.2] }} transition={{ duration: 2 + (i % 4), repeat: Infinity }} />

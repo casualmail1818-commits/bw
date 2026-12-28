@@ -164,7 +164,7 @@ export default function OpeningBalance({ onNext }: { onNext: () => void }) {
     <MotionConfig reducedMotion="user">
       <main
         onPointerMove={handlePointerMove}
-        className="relative min-h-dvh overflow-hidden bg-[#241a29] px-6 pb-[calc(env(safe-area-inset-bottom)+2rem)] pt-[calc(env(safe-area-inset-top)+2rem)] text-[#f8efdc]"
+        className="relative min-h-dvh overflow-x-hidden bg-[#241a29] px-6 pb-[calc(env(safe-area-inset-bottom)+2rem)] pt-[calc(env(safe-area-inset-top)+2rem)] text-[#f8efdc]"
       >
         <ChildhoodBackdrop
           farX={farX}

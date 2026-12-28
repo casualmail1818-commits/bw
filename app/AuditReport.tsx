@@ -10,7 +10,21 @@ import {
   useTransform,
 } from "framer-motion";
 import type { MotionValue } from "framer-motion";
-import { audit } from "./memories";
+
+const audit = {
+  eyebrow: "CONFIDENTIAL · FOR ONE READER",
+  title: "Audit 2026",
+  subtitle: "Some entries are best read slowly",
+  rows: [
+    { label: "Opening balance", value: "More warmth than the books could hold." },
+    { label: "Adjustment", value: "One season that cost more than it showed." },
+    { label: "Outstanding", value: "A few words, still in draft." },
+    { label: "Reserves", value: "Good wishes. Untouched." },
+  ],
+  conclusion: "Not every balance needs to be settled to be remembered.",
+  seal: "AUDITED\nQUIETLY\n2026",
+  continue: "ONE LAST WISH",
+};
 
 const RAIN_DROPS = Array.from({ length: 22 }, (_, index) => ({
   x: (index * 37.3 + 5) % 100,
@@ -223,7 +237,7 @@ export default function AuditReport({ onNext }: { onNext: () => void }) {
     <MotionConfig reducedMotion="user">
       <main
         onPointerMove={handlePointerMove}
-        className="relative min-h-dvh overflow-hidden bg-[#0b111c] px-5 pb-[calc(env(safe-area-inset-bottom)+2rem)] pt-[calc(env(safe-area-inset-top)+2rem)] text-[#352d35]"
+        className="relative min-h-dvh overflow-x-hidden bg-[#0b111c] px-5 pb-[calc(env(safe-area-inset-bottom)+2rem)] pt-[calc(env(safe-area-inset-top)+2rem)] text-[#352d35]"
       >
         <DeskBackdrop
           farX={farX}

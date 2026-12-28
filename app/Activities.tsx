@@ -10,9 +10,9 @@ const SIDE = [-1, 1, -1, 1, -1]; // which side of the road each activity is on
 const EVENTS = [
   { age: 7 },
   { age: 9 },
-  { age: 17.4 },
-  { age: 13.5 },
-  { age: 17 },
+  { age: 18.4 },
+  { age: 15.5 },
+  { age: 18 },
 ];
 
 function Part({ p, s, c }: { p: V; s: V; c: string }) {
@@ -90,15 +90,17 @@ function Person({ c, boy = false, racket = false, sit = false }: { c: string; bo
             {racket && d === 1 && (
               <>
                 <Limb p={[0, -0.57, 0]} r={0.022} l={0.2} c="#1d1d22" />
-                <mesh position={[0, -0.86, 0]} scale={[0.85, 1.15, 1]}>
-                  <torusGeometry args={[0.16, 0.022, 10, 28]} />
-                  <meshStandardMaterial color="#e63946" metalness={0.4} />
+                <mesh position={[0, -0.86, 0]} scale={[0.62, 1.28, 1]}>
+                  <torusGeometry args={[0.16, 0.018, 10, 32]} />
+                  <meshStandardMaterial color="#2d65b8" metalness={0.35} />
                 </mesh>
-                {[-0.07, 0, 0.07].map((v) => (
+                {[-0.065, -0.032, 0, 0.032, 0.065].map((v) => (
                   <group key={v}>
-                    <Part p={[v, -0.86, 0]} s={[0.006, 0.32, 0.006]} c="#eeeeee" />
-                    <Part p={[0, -0.86 + v * 1.4, 0]} s={[0.25, 0.006, 0.006]} c="#eeeeee" />
+                    <Part p={[v, -0.86, 0]} s={[0.004, 0.34, 0.004]} c="#eeeeee" />
                   </group>
+                ))}
+                {[-0.12, -0.06, 0, 0.06, 0.12].map((v) => (
+                  <Part key={v} p={[0, -0.86 + v, 0]} s={[0.18, 0.004, 0.004]} c="#eeeeee" />
                 ))}
               </>
             )}
@@ -115,7 +117,7 @@ export default function Activities({ walk }: { walk: RefObject<{ p: number; busy
   const toy = useRef<THREE.Group>(null);
   const plank = useRef<THREE.Group>(null);
   const players = useRef<(THREE.Group | null)[]>([]);
-  const tennisBall = useRef<THREE.Group>(null);
+  const shuttlecock = useRef<THREE.Group>(null);
   const her = useRef<(THREE.Group | null)[]>([]);
   const walker = useRef<THREE.Group>(null);
 
@@ -155,7 +157,7 @@ export default function Activities({ walk }: { walk: RefObject<{ p: number; busy
     toy.current!.position.set(Math.sin(t * 2) * 0.8, 0.5 + Math.abs(Math.sin(t * 4)) * 0.9, 0.5);
     plank.current!.rotation.z = Math.sin(t * 2.2) * 0.28;
     const swing = Math.sin(t * 2.4); // ball goes from one player to the other
-    tennisBall.current!.position.set(swing * 1.15, 1 + (1 - swing * swing) * 1.1, 0.2);
+    shuttlecock.current!.position.set(swing * 1.15, 1 + (1 - swing * swing) * 1.1, 0.2);
     players.current.forEach((pl, n) => {
       if (pl) pl.rotation.z = Math.max(0, n ? swing : -swing) * (n ? -0.25 : 0.25);
     });
@@ -208,19 +210,28 @@ export default function Activities({ walk }: { walk: RefObject<{ p: number; busy
       </group>
 
       <group {...scene(2)}>
-        <Part p={[0, 0.02, 0]} s={[4, 0.04, 2.6]} c="#2a7f62" />
-        {[-1.25, 0, 1.25].map((z) => <Part key={`w${z}`} p={[0, 0.045, z]} s={[3.9, 0.01, 0.04]} c="#ffffff" />)}
-        {[-1.95, -1, 1, 1.95].map((x) => <Part key={`l${x}`} p={[x, 0.045, 0]} s={[0.04, 0.01, 2.5]} c="#ffffff" />)}
-        {[0.14, 0.26, 0.38, 0.5].map((y) => <Part key={y} p={[0, y, 0]} s={[0.012, 0.012, 2.5]} c="#dddddd" />)}
-        {Array.from({ length: 21 }, (_, n) => <Part key={n} p={[0, 0.35, -1.25 + n * 0.125]} s={[0.01, 0.48, 0.01]} c="#dddddd" />)}
-        <Part p={[0, 0.62, 0]} s={[0.04, 0.06, 2.5]} c="#ffffff" />
+        <Part p={[0, 0.02, 0]} s={[4.2, 0.04, 2.8]} c="#c99a62" />
+        {[-1.25, 0, 1.25].map((z) => <Part key={`w${z}`} p={[0, 0.045, z]} s={[4.1, 0.01, 0.035]} c="#f8f3df" />)}
+        {[-2.05, 2.05].map((x) => <Part key={`l${x}`} p={[x, 0.045, 0]} s={[0.035, 0.01, 2.75]} c="#f8f3df" />)}
+        <Part p={[0, 0.045, 0]} s={[4.1, 0.01, 0.035]} c="#f8f3df" />
+        <Part p={[0, 0.62, 0]} s={[0.04, 1.2, 0.04]} c="#e8edf2" />
+        <Part p={[0, 1.22, 0]} s={[4.1, 0.035, 0.035]} c="#e8edf2" />
         {[-1.3, 1.3].map((z) => <Part key={z} p={[0, 0.36, z]} s={[0.08, 0.72, 0.08]} c="#2b2b33" />)}
         {["#ffffff", "#31528f"].map((c, n) => (
           <group key={c} position={[n ? 1.45 : -1.45, 0, 0]} rotation-y={n ? -0.6 : 0.6}>
             <group ref={(el) => { players.current[n] = el; if (n === 0) her.current[2] = el; }}><Person c={c} boy={n === 1} racket /></group>
           </group>
         ))}
-        <group ref={tennisBall}><Ball p={[0, 0, 0]} r={0.09} c="#d8f34e" /></group>
+        <group ref={shuttlecock}>
+          <mesh position={[0, -0.08, 0]}>
+            <coneGeometry args={[0.11, 0.22, 12]} />
+            <meshStandardMaterial color="#f4f0df" />
+          </mesh>
+          <mesh position={[0, 0.08, 0]}>
+            <cylinderGeometry args={[0.035, 0.075, 0.12, 12]} />
+            <meshStandardMaterial color="#ece5c7" />
+          </mesh>
+        </group>
       </group>
 
       {[3, 4].map((i) => (

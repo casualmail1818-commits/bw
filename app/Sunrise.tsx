@@ -137,6 +137,7 @@ export default function Sunrise({ onDone }: { onDone?: () => void }) {
   const walk = useRef<Walk>({ p: 0, lit: 0, hold: false, auto: false });
   const bar = useRef<HTMLDivElement>(null);
   const ageLabel = useRef<HTMLParagraphElement>(null);
+  const lastTouchY = useRef<number | null>(null);
   const [waiting, setWaiting] = useState(false);
   const [lit, setLit] = useState(0);
   const [auto, setAuto] = useState(false);
@@ -160,13 +161,39 @@ export default function Sunrise({ onDone }: { onDone?: () => void }) {
     setWaiting(false);
     setStep(0);
   }
+  function moveWithScroll(amount: number) {
+    if (waiting) return;
+    const limit = STOPS[Math.min(walk.current.lit, 5)];
+    walk.current.p = THREE.MathUtils.clamp(walk.current.p + amount, 0, limit);
+  }
+  function handleWheel(event: React.WheelEvent<HTMLDivElement>) {
+    moveWithScroll(event.deltaY * 0.0018);
+  }
+  function handleTouchMove(event: React.TouchEvent<HTMLDivElement>) {
+    const y = event.touches[0]?.clientY;
+    if (y == null) return;
+    if (lastTouchY.current != null) {
+      moveWithScroll((lastTouchY.current - y) * 0.002);
+    }
+    lastTouchY.current = y;
+  }
 
   const button = "min-h-11 rounded-full border border-amber-200/70 bg-black/40 px-6 text-amber-100";
   const line = mdcat ? MDCAT[step] : lit ? LINES[lit >= 6 ? 4 : Math.min(lit - 1, 3)] : "Hold the screen. The moon will walk with you.";
 
   return (
-    <div className="fixed inset-0 touch-none select-none" onPointerDown={() => hold(true)} onPointerUp={() => hold(false)}
-      onPointerCancel={() => hold(false)} onPointerLeave={() => hold(false)} onContextMenu={(e) => e.preventDefault()}>
+    <div
+      className="fixed inset-0 select-none touch-pan-y"
+      onPointerDown={() => hold(true)}
+      onPointerUp={() => hold(false)}
+      onPointerCancel={() => hold(false)}
+      onPointerLeave={() => hold(false)}
+      onWheel={handleWheel}
+      onTouchStart={(event) => { lastTouchY.current = event.touches[0]?.clientY ?? null; }}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={() => { lastTouchY.current = null; }}
+      onContextMenu={(e) => e.preventDefault()}
+    >
       <Canvas shadows dpr={[1, 1.5]} camera={{ fov: 70 }}>
         <World walk={walk} bar={bar} cloudy={mdcat && step === 1} onArrive={() => setWaiting(true)} />
         <Girl walk={walk} label={ageLabel} />
@@ -177,8 +204,45 @@ export default function Sunrise({ onDone }: { onDone?: () => void }) {
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center gap-3 p-6 text-center">
         <div className="h-1 w-full rounded bg-white/15"><div ref={bar} className="h-1 rounded bg-amber-300" /></div>
         <p ref={ageLabel} className="text-sm tracking-widest text-amber-200">Age 1 · 2006</p>
+        {mdcat && (
+          <div className="absolute left-1/2 top-1/2 w-[min(88vw,28rem)] -translate-x-1/2 -translate-y-[58%]">
+            {step === 0 && (
+              <div className="rounded-[2rem] border border-white/20 bg-[#f7f1df]/95 px-6 py-5 text-[#2b2540] shadow-[0_28px_90px_rgba(0,0,0,.55)]">
+                <p className="text-xs font-semibold tracking-[0.32em] text-[#7b668e]">AGE 19 · A DREAM</p>
+                <div className="mx-auto mt-4 h-28 w-28 rounded-full bg-[#dcecf0] p-4 shadow-inner">
+                  <div className="relative mx-auto h-full w-16 rounded-t-full bg-white">
+                    <div className="absolute left-1/2 top-8 h-8 w-8 -translate-x-1/2 rounded-full bg-[#d5a88e]" />
+                    <div className="absolute left-1/2 top-12 h-14 w-20 -translate-x-1/2 rounded-t-3xl bg-white" />
+                    <div className="absolute left-[-0.35rem] top-14 h-12 w-12 rounded-full border-[5px] border-r-transparent border-b-transparent border-l-[#596b79]" />
+                    <div className="absolute right-[-0.35rem] top-14 h-12 w-12 rounded-full border-[5px] border-l-transparent border-b-transparent border-r-[#596b79]" />
+                  </div>
+                </div>
+                <p className="mt-4 font-serif text-3xl">To become a doctor</p>
+              </div>
+            )}
+            {step === 1 && (
+              <div className="relative overflow-hidden rounded-[2rem] border border-white/20 bg-[#2b2940]/95 px-6 py-7 text-[#fff4d7] shadow-[0_28px_90px_rgba(0,0,0,.65)]">
+                <svg aria-hidden="true" viewBox="0 0 320 140" className="absolute inset-0 h-full w-full opacity-55">
+                  <path d="M160 0 L143 38 L166 55 L127 86 L160 140" fill="none" stroke="#e8d8af" strokeWidth="3" />
+                  <path d="M0 70 L78 54 L108 76 L0 140" fill="none" stroke="#c7b88e" strokeWidth="2" />
+                  <path d="M320 18 L249 48 L275 77 L320 90" fill="none" stroke="#c7b88e" strokeWidth="2" />
+                </svg>
+                <p className="relative text-xs font-semibold tracking-[0.32em] text-[#d8b9c8]">WHEN THE DREAM BROKE</p>
+                <p className="relative mt-5 font-serif text-3xl leading-tight">The path changed,<br />but courage remained.</p>
+              </div>
+            )}
+            {step === 2 && (
+              <div className="rounded-[2rem] border border-[#d9b86b]/50 bg-[#181824]/95 px-6 py-6 text-[#fff4d7] shadow-[0_28px_90px_rgba(0,0,0,.65)]">
+                <p className="text-xs font-semibold tracking-[0.32em] text-[#d9b86b]">A NEW DREAM</p>
+                <div className="mx-auto mt-4 grid h-24 w-24 place-items-center rounded-full border border-[#d9b86b]/60 bg-[#d9b86b]/10 font-serif text-4xl">CA</div>
+                <p className="mt-4 font-serif text-3xl">A new direction</p>
+                <p className="mt-2 text-sm text-[#fff4d7]/70">Chartered Accountancy</p>
+              </div>
+            )}
+          </div>
+        )}
         <MoonWords key={line} line={line} />
-        <div className="pointer-events-auto mt-auto flex flex-wrap justify-center gap-3" onPointerDown={(e) => e.stopPropagation()}>
+        <div className="pointer-events-auto z-30 mt-auto flex flex-wrap justify-center gap-3" onPointerDown={(e) => e.stopPropagation()}>
           {mdcat && step < 2 && <button className={button} onClick={() => setStep(step + 1)}>Next moment</button>}
           {mdcat && <button className={button} onClick={go}>Keep walking</button>}
           {waiting && lit !== 4 && lit < 6 && <button className={button} onClick={go}>Light the lantern ✦</button>}

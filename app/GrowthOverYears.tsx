@@ -201,7 +201,7 @@ export default function GrowthOverYears({
     <MotionConfig reducedMotion="user">
       <main
         onPointerMove={handlePointerMove}
-        className="relative min-h-dvh overflow-hidden bg-[#17121f] px-6 pb-[calc(env(safe-area-inset-bottom)+2rem)] pt-[calc(env(safe-area-inset-top)+2rem)] text-[#f8efdc]"
+        className="relative min-h-dvh overflow-x-hidden bg-[#17121f] px-6 pb-[calc(env(safe-area-inset-bottom)+2rem)] pt-[calc(env(safe-area-inset-top)+2rem)] text-[#f8efdc]"
       >
         <SunriseBackdrop
           farX={farX}

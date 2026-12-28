@@ -44,9 +44,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} ${cormorant.variable} ${allura.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${cormorant.variable} ${allura.variable} antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}<Music /></body>
+      <body className="min-h-dvh">{children}<Music /></body>
     </html>
   );
 }
