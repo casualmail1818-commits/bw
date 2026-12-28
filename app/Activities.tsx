@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type RefObject } from "react";
+import { useRef, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { getJourneyPosition } from "./Girl";
@@ -8,11 +8,11 @@ const SECONDS = 11; // walk there, play, walk back
 const WALK = 2.2;
 const SIDE = [-1, 1, -1, 1, -1]; // which side of the road each activity is on
 const EVENTS = [
-  { age: 7, title: "Playing with cousins" },
-  { age: 9, title: "Up and down on the seesaw" },
-  { age: 17.4, title: "A tennis match after college" },
-  { age: 13.5, title: "First position in school" },
-  { age: 17, title: "Highest marks in college" },
+  { age: 7 },
+  { age: 9 },
+  { age: 17.4 },
+  { age: 13.5 },
+  { age: 17 },
 ];
 
 function Part({ p, s, c }: { p: V; s: V; c: string }) {
@@ -108,32 +108,6 @@ function Person({ c, boy = false, racket = false, sit = false }: { c: string; bo
     </group>
   );
 }
-function Title({ text }: { text: string }) {
-  const map = useMemo(() => {
-    const c = document.createElement("canvas");
-    c.width = 1024;
-    c.height = 128;
-    const g = c.getContext("2d")!;
-    g.fillStyle = "#fff6e3";
-    g.fillRect(0, 0, 1024, 128);
-    g.fillStyle = "#2b2140";
-    g.font = "bold 60px Georgia";
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.fillText(text, 512, 64, 970);
-    const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    return t;
-  }, [text]);
-  useEffect(() => () => map.dispose(), [map]);
-  return (
-    <mesh position={[0, 2.5, 0]}>
-      <planeGeometry args={[3, 0.375]} />
-      <meshBasicMaterial map={map} fog={false} />
-    </mesh>
-  );
-}
-
 export default function Activities({ walk }: { walk: RefObject<{ p: number; busy?: boolean }> }) {
   const scenes = useRef<(THREE.Group | null)[]>([]);
   const time = useRef(EVENTS.map(() => 0));
@@ -201,7 +175,6 @@ export default function Activities({ walk }: { walk: RefObject<{ p: number; busy
     <>
       <group ref={walker} visible={false}><Person c="#f27d9d" /></group>
       <group {...scene(0)}>
-        <Title text={EVENTS[0].title} />
         {["#f27d9d", "#6fb7e8", "#ffd166"].map((c, n) => (
           <group key={c} position={[(n - 1) * 1, 0, n === 1 ? -0.5 : 0]} scale={0.75}>
             <group ref={(el) => { kids.current[n] = el; if (n === 0) her.current[0] = el; }}><Person c={c} boy={n === 1} /></group>
@@ -214,7 +187,6 @@ export default function Activities({ walk }: { walk: RefObject<{ p: number; busy
       </group>
 
       <group {...scene(1)}>
-        <Title text={EVENTS[1].title} />
         <mesh position={[0, 0.3, 0]}>
           <coneGeometry args={[0.4, 0.6, 4]} />
           <meshStandardMaterial color="#4a3b78" />
@@ -236,7 +208,6 @@ export default function Activities({ walk }: { walk: RefObject<{ p: number; busy
       </group>
 
       <group {...scene(2)}>
-        <Title text={EVENTS[2].title} />
         <Part p={[0, 0.02, 0]} s={[4, 0.04, 2.6]} c="#2a7f62" />
         {[-1.25, 0, 1.25].map((z) => <Part key={`w${z}`} p={[0, 0.045, z]} s={[3.9, 0.01, 0.04]} c="#ffffff" />)}
         {[-1.95, -1, 1, 1.95].map((x) => <Part key={`l${x}`} p={[x, 0.045, 0]} s={[0.04, 0.01, 2.5]} c="#ffffff" />)}
@@ -254,7 +225,6 @@ export default function Activities({ walk }: { walk: RefObject<{ p: number; busy
 
       {[3, 4].map((i) => (
         <group key={i} {...scene(i)}>
-          <Title text={EVENTS[i].title} />
           {/* winner's podium with a big "1" made of blocks */}
           <Part p={[0, 0.25, 0]} s={[1.2, 0.5, 0.8]} c={i === 3 ? "#c0563f" : "#31528f"} />
           <Part p={[0, 0.25, 0.42]} s={[0.07, 0.3, 0.02]} c="#ffd166" />
